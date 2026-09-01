@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Köppen Climate Quiz | ケッペンの気候区分クイズ</title>
+    <title>Climate Challenge | ケッペンの気候区分クイズ</title>
     
     <!-- PWA Manifest & Meta Tags -->
     <link rel="manifest" href="manifest.json">
@@ -23,9 +23,9 @@
         }
     </script>
 
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,600,0,0" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=12">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -35,32 +35,98 @@
     </div>
     
     <main class="container glass-panel" style="position: relative;">
-        <div class="settings-trigger">
-            <button id="settings-toggle-btn" class="icon-btn" title="設定" onclick="toggleSettingsDropdown()">
-                <span class="material-symbols-rounded">settings</span>
-            </button>
-            <div id="settings-dropdown" class="settings-dropdown hidden">
-                <div class="dropdown-item">
-                    <label>範囲選択</label>
-                    <select id="scope-select" onchange="setScope(this.value)">
-                        <option value="highschool">高校範囲</option>
-                        <option value="specialized">専門範囲</option>
-                    </select>
-                </div>
-                <div class="dropdown-item" style="margin-top: 10px;">
-                    <label>テーマ設定</label>
-                    <select id="theme-select">
-                        <option value="auto">自動 (システム同期)</option>
-                        <option value="light">ライトモード</option>
-                        <option value="dark">ダークモード</option>
-                    </select>
+        <!-- Top Nav Bar with Quick Access Buttons -->
+        <div class="top-nav-bar">
+            <div class="app-badge">
+                <span class="material-symbols-rounded badge-icon">public</span>
+                <span class="badge-text">Geography & Climate</span>
+            </div>
+            <div class="top-nav-actions">
+                <button id="nav-btn-collection" class="nav-action-btn" title="気候・地点図鑑">
+                    <span class="material-symbols-rounded">menu_book</span>
+                    <span class="nav-btn-label">図鑑</span>
+                </button>
+                <button id="nav-btn-analytics" class="nav-action-btn" title="成績・苦手分析">
+                    <span class="material-symbols-rounded">analytics</span>
+                    <span class="nav-btn-label">統計</span>
+                </button>
+                <button id="nav-btn-achievements" class="nav-action-btn" title="実績・バッジ">
+                    <span class="material-symbols-rounded">military_tech</span>
+                    <span class="nav-btn-label">実績</span>
+                    <span id="achievement-badge-counter" class="badge-counter hidden">0</span>
+                </button>
+                <div class="settings-trigger">
+                    <button id="settings-toggle-btn" class="nav-action-btn icon-only" title="設定" onclick="toggleSettingsDropdown()">
+                        <span class="material-symbols-rounded">settings</span>
+                    </button>
+                    <div id="settings-dropdown" class="settings-dropdown hidden">
+                        <div class="dropdown-item">
+                            <label>出題範囲</label>
+                            <select id="scope-select" onchange="setScope(this.value)">
+                                <option value="highschool">高校地理（主要13区分）</option>
+                                <option value="specialized">専門・大学範囲（全28区分）</option>
+                            </select>
+                        </div>
+                        <div class="dropdown-item" style="margin-top: 10px;">
+                            <label>テーマ</label>
+                            <select id="theme-select">
+                                <option value="auto">自動 (OS同期)</option>
+                                <option value="light">ライトモード</option>
+                                <option value="dark">ダークモード</option>
+                            </select>
+                        </div>
+                        <div class="dropdown-item" style="margin-top: 10px;">
+                            <label>サウンド効果</label>
+                            <select id="sound-select" onchange="setSoundEnabled(this.value === 'on')">
+                                <option value="on">ON (効果音あり)</option>
+                                <option value="off">OFF (ミュート)</option>
+                            </select>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <button class="btn-danger-outline" onclick="confirmResetData()">
+                            <span class="material-symbols-rounded" style="font-size: 16px;">delete_sweep</span>
+                            成績・履歴をリセット
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
+
         <header>
             <h1>Climate Challenge</h1>
             <p>雨温図からケッペンの気候区分を当てよう！</p>
         </header>
+
+        <!-- Game Mode Segmented Bar -->
+        <div class="game-mode-wrapper">
+            <div class="game-mode-bar" id="game-mode-bar">
+                <button class="game-mode-tab active" data-mode="normal">
+                    <span class="material-symbols-rounded">school</span>
+                    <span>ノーマル</span>
+                </button>
+                <button class="game-mode-tab" data-mode="survival">
+                    <span class="material-symbols-rounded">favorite</span>
+                    <span>サバイバル</span>
+                </button>
+                <button class="game-mode-tab" data-mode="timeattack">
+                    <span class="material-symbols-rounded">timer</span>
+                    <span>タイムアタック</span>
+                </button>
+                <button class="game-mode-tab" data-mode="weakness">
+                    <span class="material-symbols-rounded">my_location</span>
+                    <span>苦手特訓</span>
+                </button>
+                <button class="game-mode-tab" data-mode="daily">
+                    <span class="material-symbols-rounded">today</span>
+                    <span>デイリー</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mode Specific HUD (Only displays in corresponding mode) -->
+        <div id="mode-hud" class="mode-hud hidden">
+            <!-- Dynamically populated per mode -->
+        </div>
 
         <div id="quiz-container">
             <div class="settings-panel">
@@ -87,7 +153,7 @@
             </div>
 
             <div class="question-section">
-                <h3>この地点の気候区分は？</h3>
+                <h3 id="question-prompt">この地点の気候区分は？</h3>
                 <div id="options-grid" class="options-grid">
                     <!-- Options will be dynamically populated here -->
                 </div>
@@ -118,6 +184,241 @@
         </footer>
     </main>
 
-    <script src="script.js?v=4"></script>
+    <!-- 📖 Collection (図鑑) Modal -->
+    <div id="modal-collection" class="modal-overlay hidden" onclick="handleModalOverlayClick(event, 'modal-collection')">
+        <div class="modal-card modal-large" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span class="material-symbols-rounded modal-title-icon">menu_book</span>
+                    <h2>気候・地点図鑑</h2>
+                </div>
+                <button class="modal-close-btn" onclick="closeModal('modal-collection')" title="閉じる">
+                    <span class="material-symbols-rounded">close</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <!-- Mastery Progress -->
+                <div class="collection-progress-card">
+                    <div class="collection-progress-header">
+                        <span class="progress-title">地点制覇率</span>
+                        <strong id="collection-progress-text" class="progress-count">0 / 0 地点 (0.0%)</strong>
+                    </div>
+                    <div class="progress-bar-track">
+                        <div id="collection-progress-bar" class="progress-bar-fill" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <!-- Collection Controls / Filters -->
+                <div class="collection-filters">
+                    <div class="filter-row-top">
+                        <div class="collection-search-box">
+                            <span class="material-symbols-rounded search-icon">search</span>
+                            <input type="text" id="collection-search-input" placeholder="地点名・国名で検索..." oninput="handleCollectionFilterChange()">
+                        </div>
+                        <div class="filter-dropdown-group">
+                            <select id="collection-status-filter" onchange="handleCollectionFilterChange()">
+                                <option value="all">すべての地点</option>
+                                <option value="mastered">制覇済みのみ</option>
+                                <option value="unmastered">未制覇のみ</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="climate-group-tabs" id="climate-group-tabs">
+                        <button class="group-tab active" data-group="all" onclick="setCollectionGroup('all')">全区分</button>
+                        <button class="group-tab" data-group="A" onclick="setCollectionGroup('A')">A 熱帯</button>
+                        <button class="group-tab" data-group="B" onclick="setCollectionGroup('B')">B 乾燥帯</button>
+                        <button class="group-tab" data-group="C" onclick="setCollectionGroup('C')">C 温帯</button>
+                        <button class="group-tab" data-group="D" onclick="setCollectionGroup('D')">D 亜寒帯</button>
+                        <button class="group-tab" data-group="E" onclick="setCollectionGroup('E')">E 寒帯</button>
+                    </div>
+                </div>
+
+                <!-- Stations Grid -->
+                <div id="collection-grid" class="collection-grid">
+                    <!-- Cards populated dynamically -->
+                </div>
+                <div id="collection-pagination" class="collection-pagination">
+                    <!-- Pagination buttons if many results -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 📊 Analytics (成績・苦手分析) Modal -->
+    <div id="modal-analytics" class="modal-overlay hidden" onclick="handleModalOverlayClick(event, 'modal-analytics')">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span class="material-symbols-rounded modal-title-icon">analytics</span>
+                    <h2>成績・苦手分析</h2>
+                </div>
+                <button class="modal-close-btn" onclick="closeModal('modal-analytics')" title="閉じる">
+                    <span class="material-symbols-rounded">close</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <!-- Summary Stats Cards -->
+                <div class="analytics-stat-grid">
+                    <div class="analytics-stat-card">
+                        <span class="stat-icon-wrap"><span class="material-symbols-rounded">fact_check</span></span>
+                        <div class="stat-meta">
+                            <span class="meta-label">総解答数</span>
+                            <strong id="stat-total-answered" class="meta-val">0</strong>
+                        </div>
+                    </div>
+                    <div class="analytics-stat-card">
+                        <span class="stat-icon-wrap" style="color: var(--success);"><span class="material-symbols-rounded">percent</span></span>
+                        <div class="stat-meta">
+                            <span class="meta-label">通算正答率</span>
+                            <strong id="stat-overall-accuracy" class="meta-val">0%</strong>
+                        </div>
+                    </div>
+                    <div class="analytics-stat-card">
+                        <span class="stat-icon-wrap" style="color: #f59e0b;"><span class="material-symbols-rounded">local_fire_department</span></span>
+                        <div class="stat-meta">
+                            <span class="meta-label">サバイバル最高</span>
+                            <strong id="stat-best-survival" class="meta-val">0問</strong>
+                        </div>
+                    </div>
+                    <div class="analytics-stat-card">
+                        <span class="stat-icon-wrap" style="color: #ec4899;"><span class="material-symbols-rounded">timer</span></span>
+                        <div class="stat-meta">
+                            <span class="meta-label">タイムアタック最高</span>
+                            <strong id="stat-best-timeattack" class="meta-val">0点</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weakness Highlight Section -->
+                <div class="weakness-section">
+                    <div class="section-title-wrap">
+                        <span class="material-symbols-rounded section-title-icon">warning</span>
+                        <h3>苦手な気候区分 ワースト3</h3>
+                    </div>
+                    <div id="weakness-cards-container" class="weakness-cards-grid">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Category Detailed Table -->
+                <div class="category-breakdown-section">
+                    <h3>気候区分別の詳細成績</h3>
+                    <div id="category-breakdown-table" class="category-table-container">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🏆 Achievements (実績) Modal -->
+    <div id="modal-achievements" class="modal-overlay hidden" onclick="handleModalOverlayClick(event, 'modal-achievements')">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span class="material-symbols-rounded modal-title-icon">military_tech</span>
+                    <h2>実績・アチーブメント</h2>
+                </div>
+                <button class="modal-close-btn" onclick="closeModal('modal-achievements')" title="閉じる">
+                    <span class="material-symbols-rounded">close</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="achievement-header-status">
+                    <span class="achieve-title">解除状況:</span>
+                    <strong id="achievement-unlocked-summary" class="achieve-count">0 / 40 解除</strong>
+                </div>
+                <div class="group-tabs achieve-filter-tabs" style="margin-bottom: 1rem;">
+                    <button id="achieve-tab-all" class="group-tab active" onclick="setAchieveFilter('all')">すべて (<span id="achieve-count-all">40</span>)</button>
+                    <button id="achieve-tab-normal" class="group-tab" onclick="setAchieveFilter('normal')">通常 (<span id="achieve-count-normal">20</span>)</button>
+                    <button id="achieve-tab-secret" class="group-tab" onclick="setAchieveFilter('secret')">🔒 隠し実績 (<span id="achieve-count-secret">20</span>)</button>
+                </div>
+                <div id="achievements-grid" class="achievements-grid">
+                    <!-- Achievements cards populated dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🏁 Game Result Modal -->
+    <div id="modal-result" class="modal-overlay hidden" onclick="handleModalOverlayClick(event, 'modal-result')">
+        <div class="modal-card modal-result-card" onclick="event.stopPropagation()">
+            <div class="result-modal-badge" id="result-mode-badge">SURVIVAL FINISHED</div>
+            <h2 id="result-modal-title" class="result-title">ゲームオーバー</h2>
+            
+            <div id="result-new-record" class="new-record-tag hidden">
+                <span class="material-symbols-rounded">celebration</span> NEW RECORD!
+            </div>
+
+            <div class="result-score-banner">
+                <div class="score-main">
+                    <span id="result-score-label" class="score-label">連続正解</span>
+                    <strong id="result-score-value" class="score-val">0</strong>
+                </div>
+                <div class="score-sub-grid" id="result-sub-stats">
+                    <!-- Sub stats like accuracy, time, etc. -->
+                </div>
+            </div>
+
+            <!-- Share Preview Card (Wordle Style) -->
+            <div class="share-card">
+                <div class="share-header">
+                    <span class="material-symbols-rounded" style="font-size: 16px;">share</span>
+                    <span>結果シェアテキスト</span>
+                </div>
+                <pre id="share-text-preview" class="share-text-box"></pre>
+                <div class="share-actions">
+                    <button id="btn-copy-result" class="btn btn-secondary share-btn" onclick="copyShareText()">
+                        <span class="material-symbols-rounded">content_copy</span>
+                        <span>結果をコピー</span>
+                    </button>
+                    <button id="btn-share-x" class="btn btn-primary share-btn x-share-btn" onclick="shareToX()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                        <span>Xで共有</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="result-modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('modal-result'); nextQuestion();">
+                    <span class="material-symbols-rounded">close</span>
+                    閉じる
+                </button>
+                <button id="btn-retry-mode" class="btn btn-primary" onclick="restartCurrentMode()">
+                    <span class="material-symbols-rounded">replay</span>
+                    もう一度挑戦
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🗺️ Station Detail Climograph Modal (For Collection) -->
+    <div id="modal-station-detail" class="modal-overlay hidden" onclick="handleModalOverlayClick(event, 'modal-station-detail')">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span class="material-symbols-rounded modal-title-icon">location_on</span>
+                    <h2 id="station-detail-title">地点名</h2>
+                </div>
+                <button class="modal-close-btn" onclick="closeModal('modal-station-detail')" title="閉じる">
+                    <span class="material-symbols-rounded">close</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="station-detail-meta" id="station-detail-meta"></div>
+                <div class="chart-wrapper" style="height: 320px; margin-top: 1rem;">
+                    <canvas id="station-detail-chart"></canvas>
+                </div>
+                <div id="station-detail-stats" class="climate-stats-container" style="margin-top: 1rem; margin-bottom: 0;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Achievement & Toast Notification Containers -->
+    <div id="achievement-toast-container" class="achievement-toast-container"></div>
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="script.js?v=12"></script>
 </body>
 </html>
+
