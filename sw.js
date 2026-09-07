@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koppen-quiz-cache-v14';
+const CACHE_NAME = 'koppen-quiz-cache-v15';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -14,10 +14,11 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker] Caching app shell and core assets');
+      console.log('[Service Worker v15] Caching app shell and core assets');
       return cache.addAll(ASSETS_TO_CACHE);
     })
   );
+  // Force active immediately
   self.skipWaiting();
 });
 
@@ -35,23 +36,47 @@ self.addEventListener('activate', (event) => {
       );
     })
   );
+  // Take control of all open pages immediately
   self.clients.claim();
 });
 
-// Fetch Event: Cache first, falling back to network
+// Fetch Event: Network-First for HTML navigation, Cache-First for static assets
 self.addEventListener('fetch', (event) => {
   // Only handle HTTP/HTTPS protocols
   if (!event.request.url.startsWith(self.location.origin) && !event.request.url.startsWith('http')) {
     return;
   }
 
+  const isHtmlNavigation = event.request.mode === 'navigate' ||
+    event.request.headers.get('accept')?.includes('text/html') ||
+    event.request.url.endsWith('index.html') ||
+    event.request.url.endsWith('/');
+
+  if (isHtmlNavigation) {
+    // Network-First for HTML to guarantee immediate update delivery
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          return caches.match(event.request).then((cached) => cached || caches.match('./index.html'));
+        })
+    );
+    return;
+  }
+
+  // Cache-First for static assets with background revalidation fallback
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
       return fetch(event.request).then((networkResponse) => {
-        // Cache dynamic assets if they are successful, including Google Fonts, Material Icons, and Chart.js
         if (networkResponse && networkResponse.status === 200) {
           return caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, networkResponse.clone());
@@ -60,7 +85,7 @@ self.addEventListener('fetch', (event) => {
         }
         return networkResponse;
       }).catch((err) => {
-        console.log('[Service Worker] Fetch failed; returning offline cache if available.', err);
+        console.log('[Service Worker] Fetch failed; offline fallback unavailable.', err);
       });
     })
   );

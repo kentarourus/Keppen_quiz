@@ -12,12 +12,34 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     
-    <!-- Service Worker Registration -->
+    <!-- Service Worker Registration & Auto-Update Engine -->
     <script>
         if ('serviceWorker' in navigator) {
+            let isRefreshing = false;
+            // Seamlessly reload when new service worker activates
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (!isRefreshing) {
+                    isRefreshing = true;
+                    console.log('[PWA] New version detected! Refreshing for seamless update...');
+                    window.location.reload();
+                }
+            });
+
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js')
-                    .then((reg) => console.log('Service Worker registered successfully!', reg.scope))
+                    .then((reg) => {
+                        console.log('Service Worker registered successfully!', reg.scope);
+                        // Check for updates on page load
+                        reg.update();
+                        // Check for updates when tab regains focus
+                        document.addEventListener('visibilitychange', () => {
+                            if (document.visibilityState === 'visible') {
+                                reg.update();
+                            }
+                        });
+                        // Periodically check for updates every 30 minutes
+                        setInterval(() => reg.update(), 30 * 60 * 1000);
+                    })
                     .catch((err) => console.error('Service Worker registration failed:', err));
             });
         }
@@ -25,7 +47,7 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,600,0,0" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=15">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -37,9 +59,10 @@
     <main class="container glass-panel" style="position: relative;">
         <!-- Top Nav Bar with Quick Access Buttons -->
         <div class="top-nav-bar">
-            <div class="app-badge">
+            <div class="app-badge" onclick="openUpdatesModal()" title="アップデート情報を見る" style="cursor: pointer;">
                 <span class="material-symbols-rounded badge-icon">public</span>
                 <span class="badge-text">Geography & Climate</span>
+                <span class="version-tag">v1.5.0</span>
             </div>
             <div class="top-nav-actions">
                 <button id="nav-btn-collection" class="nav-action-btn" title="気候・地点図鑑">
@@ -83,7 +106,29 @@
                             </select>
                         </div>
                         <div class="dropdown-divider"></div>
-                        <button class="btn-danger-outline" onclick="confirmResetData()">
+                        <div class="dropdown-section-title">データ保全・管理</div>
+                        <div class="dropdown-button-group">
+                            <button class="btn-dropdown-action" onclick="StorageManager.exportBackup()" title="現在のデータをJSONファイルとしてダウンロード保存します">
+                                <span class="material-symbols-rounded">download</span>
+                                バックアップ保存
+                            </button>
+                            <button class="btn-dropdown-action" onclick="document.getElementById('import-data-file').click()" title="保存したJSONバックアップから復元します">
+                                <span class="material-symbols-rounded">upload</span>
+                                バックアップ復元
+                            </button>
+                            <input type="file" id="import-data-file" accept=".json" style="display: none;" onchange="StorageManager.importBackup(this.files[0]); this.value='';">
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-section-title">システム</div>
+                        <button class="btn-dropdown-action" onclick="openUpdatesModal()">
+                            <span class="material-symbols-rounded">new_releases</span>
+                            アップデート情報 (v1.5.0)
+                        </button>
+                        <button class="btn-dropdown-action" onclick="checkForAppUpdate()">
+                            <span class="material-symbols-rounded">sync</span>
+                            更新を確認する
+                        </button>
+                        <button class="btn-danger-outline" onclick="confirmResetData()" style="margin-top: 8px;">
                             <span class="material-symbols-rounded" style="font-size: 16px;">delete_sweep</span>
                             成績・履歴をリセット
                         </button>
@@ -326,12 +371,12 @@
             <div class="modal-body">
                 <div class="achievement-header-status">
                     <span class="achieve-title">解除状況:</span>
-                    <strong id="achievement-unlocked-summary" class="achieve-count">0 / 40 解除</strong>
+                    <strong id="achievement-unlocked-summary" class="achieve-count">0 / 50 解除</strong>
                 </div>
                 <div class="group-tabs achieve-filter-tabs" style="margin-bottom: 1rem;">
-                    <button id="achieve-tab-all" class="group-tab active" onclick="setAchieveFilter('all')">すべて (<span id="achieve-count-all">40</span>)</button>
+                    <button id="achieve-tab-all" class="group-tab active" onclick="setAchieveFilter('all')">すべて (<span id="achieve-count-all">50</span>)</button>
                     <button id="achieve-tab-normal" class="group-tab" onclick="setAchieveFilter('normal')">通常 (<span id="achieve-count-normal">20</span>)</button>
-                    <button id="achieve-tab-secret" class="group-tab" onclick="setAchieveFilter('secret')">🔒 隠し実績 (<span id="achieve-count-secret">20</span>)</button>
+                    <button id="achieve-tab-secret" class="group-tab" onclick="setAchieveFilter('secret')">🔒 隠し実績 (<span id="achieve-count-secret">30</span>)</button>
                 </div>
                 <div id="achievements-grid" class="achievements-grid">
                     <!-- Achievements cards populated dynamically -->
@@ -414,11 +459,41 @@
         </div>
     </div>
 
+    <!-- 📜 Update History Modal -->
+    <div id="modal-updates" class="modal-overlay hidden" onclick="handleModalOverlayClick(event, 'modal-updates')">
+        <div class="modal-card modal-updates-card" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span class="material-symbols-rounded modal-title-icon" style="color: var(--accent);">new_releases</span>
+                    <h2>アップデート情報</h2>
+                </div>
+                <button class="modal-close-btn" onclick="closeModal('modal-updates')" title="閉じる">
+                    <span class="material-symbols-rounded">close</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="updates-header-desc">
+                    <p>Climate Challenge の最新機能・改善内容およびアップデート履歴です。</p>
+                </div>
+                <div id="updates-timeline" class="updates-timeline">
+                    <!-- Populated dynamically via script.js -->
+                </div>
+            </div>
+            <div class="modal-footer updates-footer">
+                <button class="btn btn-secondary" onclick="checkForAppUpdate()">
+                    <span class="material-symbols-rounded" style="font-size: 16px;">sync</span>
+                    更新を確認する
+                </button>
+                <button class="btn btn-primary" onclick="closeModal('modal-updates')">閉じる</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Achievement & Toast Notification Containers -->
     <div id="achievement-toast-container" class="achievement-toast-container"></div>
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="script.js?v=14"></script>
+    <script src="script.js?v=15"></script>
 </body>
 </html>
 

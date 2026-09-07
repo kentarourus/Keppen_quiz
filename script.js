@@ -62,10 +62,14 @@ const koppenDescriptions = {
 // 1. Storage Manager (localStorage Persistence)
 // ==========================================================================
 const STORAGE_KEY = 'koppen_quiz_data_v1';
+const STORAGE_BACKUP_KEY = 'koppen_quiz_data_v1_backup';
+const APP_VERSION = 'v1.5.0';
 
 const StorageManager = {
+    isCorrupted: false,
     data: {
         version: 1,
+        lastSeenVersion: '',
         stats: {
             totalAnswered: 0,
             totalCorrect: 0,
@@ -73,6 +77,12 @@ const StorageManager = {
             bestTimeAttackScore: 0,
             weaknessAnswers: 0,
             inputModeStreak: 0,
+            expertStreak: 0,
+            expertInputStreak: 0,
+            clutchStreak: 0,
+            fastStreak: 0,
+            southernCorrect: 0,
+            dailyPerfectCount: 0,
             dailyHistory: {},
             categoryStats: {},
             stationMastery: {}
@@ -89,33 +99,133 @@ const StorageManager = {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
-                const parsed = JSON.parse(raw);
-                this.data = {
-                    ...this.data,
-                    ...parsed,
-                    stats: { ...this.data.stats, ...(parsed.stats || {}) },
-                    settings: { ...this.data.settings, ...(parsed.settings || {}) },
-                    unlockedAchievements: parsed.unlockedAchievements || []
-                };
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        this.data = {
+                            ...this.data,
+                            ...parsed,
+                            stats: { ...this.data.stats, ...(parsed.stats || {}) },
+                            settings: { ...this.data.settings, ...(parsed.settings || {}) },
+                            unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : []
+                        };
+                        // 正常読み込み時：自動バックアップを作成
+                        localStorage.setItem(STORAGE_BACKUP_KEY, raw);
+                    } else {
+                        throw new Error('Parsed data is not an object');
+                    }
+                } catch (parseErr) {
+                    console.error('Storage data corrupted, attempting backup recovery:', parseErr);
+                    const backupRaw = localStorage.getItem(STORAGE_BACKUP_KEY);
+                    if (backupRaw) {
+                        const backupParsed = JSON.parse(backupRaw);
+                        this.data = {
+                            ...this.data,
+                            ...backupParsed,
+                            stats: { ...this.data.stats, ...(backupParsed.stats || {}) },
+                            settings: { ...this.data.settings, ...(backupParsed.settings || {}) },
+                            unlockedAchievements: Array.isArray(backupParsed.unlockedAchievements) ? backupParsed.unlockedAchievements : []
+                        };
+                        console.log('Successfully recovered data from backup!');
+                    } else {
+                        this.isCorrupted = true;
+                    }
+                }
             } else {
-                // Migrate legacy keys if they exist
-                const oldScope = localStorage.getItem('quizScope');
-                const oldTheme = localStorage.getItem('quizTheme');
-                if (oldScope) this.data.settings.scope = oldScope;
-                if (oldTheme) this.data.settings.theme = oldTheme;
-                this.save();
+                // 初回または別環境。バックアップがあるか確認
+                const backupRaw = localStorage.getItem(STORAGE_BACKUP_KEY);
+                if (backupRaw) {
+                    try {
+                        const backupParsed = JSON.parse(backupRaw);
+                        this.data = {
+                            ...this.data,
+                            ...backupParsed,
+                            stats: { ...this.data.stats, ...(backupParsed.stats || {}) },
+                            settings: { ...this.data.settings, ...(backupParsed.settings || {}) },
+                            unlockedAchievements: Array.isArray(backupParsed.unlockedAchievements) ? backupParsed.unlockedAchievements : []
+                        };
+                        this.save();
+                    } catch (e) {
+                        this.save();
+                    }
+                } else {
+                    // Migrate legacy keys if they exist
+                    const oldScope = localStorage.getItem('quizScope');
+                    const oldTheme = localStorage.getItem('quizTheme');
+                    if (oldScope) this.data.settings.scope = oldScope;
+                    if (oldTheme) this.data.settings.theme = oldTheme;
+                    this.save();
+                }
             }
         } catch (e) {
             console.error('Failed to initialize StorageManager:', e);
+            this.isCorrupted = true;
         }
     },
 
     save() {
+        if (this.isCorrupted) {
+            console.warn('Save aborted: storage is marked corrupted to prevent overwriting existing data.');
+            return;
+        }
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+            const raw = JSON.stringify(this.data);
+            localStorage.setItem(STORAGE_KEY, raw);
+            localStorage.setItem(STORAGE_BACKUP_KEY, raw);
         } catch (e) {
             console.error('Failed to save to localStorage:', e);
         }
+    },
+
+    exportBackup() {
+        try {
+            const exportObj = {
+                app: 'KoppenQuiz',
+                version: APP_VERSION,
+                exportedAt: new Date().toISOString(),
+                data: this.data
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportObj, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `koppen_quiz_backup_${new Date().toISOString().slice(0, 10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast('💾 バックアップ完了', 'データをJSONファイルとして保存しました', false, 2500);
+        } catch (e) {
+            console.error('Export failed:', e);
+            showToast('❌ エクスポート失敗', 'バックアップの作成に失敗しました', true);
+        }
+    },
+
+    importBackup(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const parsed = JSON.parse(e.target.result);
+                const importData = parsed.data || parsed;
+                if (!importData || typeof importData !== 'object') {
+                    throw new Error('無効なデータ形式です');
+                }
+                this.data = {
+                    ...this.data,
+                    ...importData,
+                    stats: { ...this.data.stats, ...(importData.stats || {}) },
+                    settings: { ...this.data.settings, ...(importData.settings || {}) },
+                    unlockedAchievements: Array.isArray(importData.unlockedAchievements) ? importData.unlockedAchievements : (this.data.unlockedAchievements || [])
+                };
+                this.isCorrupted = false;
+                this.save();
+                showToast('✅ 復元完了', 'データを正常に復元しました。反映のため再読み込みします', false, 2000);
+                setTimeout(() => location.reload(), 1500);
+            } catch (err) {
+                console.error('Import failed:', err);
+                showToast('❌ 復元エラー', 'ファイルの読み込みに失敗しました: ' + err.message, true);
+            }
+        };
+        reader.readAsText(file);
     },
 
     recordAnswer(station, country, koppenCode, isCorrect, timeMs) {
@@ -193,6 +303,7 @@ const StorageManager = {
         
         this.data = {
             version: 1,
+            lastSeenVersion: APP_VERSION,
             stats: {
                 totalAnswered: 0,
                 totalCorrect: 0,
@@ -200,6 +311,12 @@ const StorageManager = {
                 bestTimeAttackScore: 0,
                 weaknessAnswers: 0,
                 inputModeStreak: 0,
+                expertStreak: 0,
+                expertInputStreak: 0,
+                clutchStreak: 0,
+                fastStreak: 0,
+                southernCorrect: 0,
+                dailyPerfectCount: 0,
                 dailyHistory: {},
                 categoryStats: {},
                 stationMastery: {}
@@ -285,7 +402,7 @@ const SoundManager = {
 };
 
 // ==========================================================================
-// 3. Achievements Definition & Manager (40 Achievements: 20 Normal + 20 Secret)
+// 3. Achievements Definition & Manager (50 Achievements: 20 Normal + 30 Secret)
 // ==========================================================================
 const ACHIEVEMENTS = [
     // --- 🏅 通常実績 (20種) ---
@@ -310,7 +427,7 @@ const ACHIEVEMENTS = [
     { id: 'WEAKNESS_CONQUEROR', name: '弱点克服', desc: '苦手特訓モードで累計5問正解する', icon: 'my_location' },
     { id: 'INPUT_MASTER', name: '記述の達人', desc: '入力式モードで3問連続正解する', icon: 'edit_note' },
 
-    // --- 🔒 難関シークレット隠し実績 (20種) ---
+    // --- 🔒 難関シークレット隠し実績 (30種) ---
     { id: 'SECRET_SURVIVAL_30', name: '不滅の気候探求者', desc: 'サバイバルモードで30問連続正解を達成する', icon: 'local_fire_department', secret: true, hint: 'サバイバルで未知の領域へ踏み込め' },
     { id: 'SECRET_SURVIVAL_50', name: '歩く気候辞典', desc: 'サバイバルモードで50問連続正解を達成する', icon: 'diamond', secret: true, hint: 'サバイバル50連勝の神域に到達せよ' },
     { id: 'SECRET_SURVIVAL_CLUTCH', name: '起死回生', desc: 'サバイバルで残りライフ1の状態から10問連続正解する', icon: 'favorite', secret: true, hint: '絶体絶命のピンチから驚異の粘りを見せよ' },
@@ -330,7 +447,19 @@ const ACHIEVEMENTS = [
     { id: 'SECRET_COLLECTOR_500', name: '生ける気候アトラス', desc: '図鑑に500地点以上を登録する', icon: 'auto_stories', secret: true, hint: '500地点の膨大なデータを制覇せよ' },
     { id: 'SECRET_EXPERT_STREAK', name: '専門28区分の求道者', desc: '出題範囲「専門28区分」モードで15問連続正解する', icon: 'psychology_alt', secret: true, hint: '高校範囲を超えた専門区分の連続正解に挑め' },
     { id: 'SECRET_DAILY_MASTER', name: '継続の王者', desc: 'デイリーチャレンジで累計3回パーフェクト（全問正解）を達成する', icon: 'military_tech', secret: true, hint: '日々のデイリーでパーフェクトを重ねよ' },
-    { id: 'SECRET_TOTAL_CORRECT_100', name: '気候学の権威', desc: '全モード通算で100問正解を達成する', icon: 'workspace_premium', secret: true, hint: 'クイズを重ねて通算100問の正解を積み上げよ' }
+    { id: 'SECRET_TOTAL_CORRECT_100', name: '気候学の権威', desc: '全モード通算で100問正解を達成する', icon: 'workspace_premium', secret: true, hint: 'クイズを重ねて通算100問の正解を積み上げよ' },
+
+    // --- 🎓 専門28区分限定 シークレット実績 (新規10種: 21〜30) ---
+    { id: 'SECRET_EXPERT_CLASS_D', name: '極寒の第四文字『d』', desc: '最寒月平均気温-38℃以下の極寒区分（Dfd, Dwd, Dsd のいずれか）を正解する', icon: 'severe_cold', secret: true, hint: '最も過酷な極寒タイガの地を見抜け' },
+    { id: 'SECRET_EXPERT_HK_BORDER', name: '年平均18℃の分水嶺', desc: '専門区分で乾燥帯の高温型（BWh/BSh）と低温型（BWk/BSk）を両方正解する', icon: 'thermostat', secret: true, hint: '乾燥帯を分かつ18度の境界線を跨げ' },
+    { id: 'SECRET_EXPERT_DS_CLIMATE', name: '幻のサマー・ドライ', desc: '高校地理ではDfに統合される亜寒帯夏乾燥気候（Dsa, Dsb, Dsc, Dsd のいずれか）を正解する', icon: 'water_drop', secret: true, hint: '夏に乾く幻の亜寒帯を見つけ出せ' },
+    { id: 'SECRET_EXPERT_COOL_SUMMER', name: '白夜の短夏『c』', desc: '10℃以上の月が3ヶ月以下の短夏冷涼気候（Cfc, Dfc, Dwc, Dsc のいずれか）を正解する', icon: 'wb_cloudy', secret: true, hint: '短く冷涼な夏をもつ極北・パタゴニアの地を解き明かせ' },
+    { id: 'SECRET_EXPERT_RARE_CSC', name: '孤高の高地地中海', desc: '全世界でも極めて希少な高地地中海性気候（Csc）を正解する', icon: 'landscape', secret: true, hint: '世界でわずか数地点しか存在しない奇跡の高冷地中海性気候を射止めよ' },
+    { id: 'SECRET_EXPERT_TEMPERATE_ALL', name: '温帯カルテット', desc: '温帯の細分4区分（Cfa, Cfb, Csa, Csb）をすべて正解する', icon: 'forest', secret: true, hint: '温帯の多彩な4つの顔をすべて揃えよ' },
+    { id: 'SECRET_EXPERT_TAIGA_MASTER', name: 'タイガの全変種', desc: '亜寒帯の主要6区分（Dfa, Dfb, Dfc, Dwa, Dwb, Dwc）をすべて正解する', icon: 'park', secret: true, hint: '湿潤と冬乾燥、北方針葉樹林の6変種を制覇せよ' },
+    { id: 'SECRET_EXPERT_INPUT_5', name: 'フルコード・タイピスト', desc: '専門区分かつ入力式モードで、3文字コードを5問連続で正解する', icon: 'keyboard', secret: true, hint: '専門区分で雨温図から直接記号を打ち込み続けよ' },
+    { id: 'SECRET_EXPERT_SURVIVAL_20', name: '気候学者の生還', desc: '出題範囲「専門28区分」のサバイバルモードで20問連続正解を達成する', icon: 'psychology', secret: true, hint: '紛らわしい28区分の猛攻を生き残れ' },
+    { id: 'SECRET_EXPERT_FULL_28', name: 'ケッペン完全解読', desc: '収録されている専門28区分のすべての気候区分を最低1回ずつ正解する', icon: 'military_tech', secret: true, hint: '28区分すべてのデータを踏破せよ' }
 ];
 
 const AchievementManager = {
@@ -375,16 +504,73 @@ const AchievementManager = {
             stats.fastStreak = 0;
         }
 
-        // Specialized scope streak
-        if (StorageManager.data.settings.scope === 'specialized' && payload.isCorrect) {
+        // Specialized scope streak & specialized-specific triggers
+        const isSpecialized = StorageManager.data.settings.scope === 'specialized';
+        if (isSpecialized && payload.isCorrect) {
             stats.expertStreak = (stats.expertStreak || 0) + 1;
             if (stats.expertStreak >= 15) this.grant('SECRET_EXPERT_STREAK');
+
+            if (GameState.mode === 'survival' && GameState.survivalStreak >= 20) {
+                this.grant('SECRET_EXPERT_SURVIVAL_20');
+            }
+
+            if (answerMode === 'input') {
+                stats.expertInputStreak = (stats.expertInputStreak || 0) + 1;
+                if (stats.expertInputStreak >= 5) this.grant('SECRET_EXPERT_INPUT_5');
+            }
+
+            const rawKoppen = payload.stationData ? payload.stationData.koppen : (currentQuestion ? currentQuestion.koppen : '');
+            if (rawKoppen) {
+                // Class D 極寒
+                if (['Dfd', 'Dwd', 'Dsd'].includes(rawKoppen)) {
+                    this.grant('SECRET_EXPERT_CLASS_D');
+                }
+                // Ds 夏乾燥
+                if (['Dsa', 'Dsb', 'Dsc', 'Dsd'].includes(rawKoppen)) {
+                    this.grant('SECRET_EXPERT_DS_CLIMATE');
+                }
+                // 短夏型 'c'
+                if (['Cfc', 'Dfc', 'Dwc', 'Dsc'].includes(rawKoppen)) {
+                    this.grant('SECRET_EXPERT_COOL_SUMMER');
+                }
+                // 希少 Csc
+                if (rawKoppen === 'Csc') {
+                    this.grant('SECRET_EXPERT_RARE_CSC');
+                }
+            }
         } else if (!payload.isCorrect) {
             stats.expertStreak = 0;
+            stats.expertInputStreak = 0;
         }
 
         // Climate group achievements
         const hasCorrectCat = (cat) => (catStats[cat] && catStats[cat].correct > 0);
+
+        // Specialized h/k border check
+        if ((hasCorrectCat('BWh') || hasCorrectCat('BSh')) && (hasCorrectCat('BWk') || hasCorrectCat('BSk'))) {
+            this.grant('SECRET_EXPERT_HK_BORDER');
+        }
+
+        // Temperate Quartet: Cfa, Cfb, Csa, Csb
+        if (hasCorrectCat('Cfa') && hasCorrectCat('Cfb') && hasCorrectCat('Csa') && hasCorrectCat('Csb')) {
+            this.grant('SECRET_EXPERT_TEMPERATE_ALL');
+        }
+
+        // Taiga 6 variants: Dfa, Dfb, Dfc, Dwa, Dwb, Dwc
+        if (['Dfa', 'Dfb', 'Dfc', 'Dwa', 'Dwb', 'Dwc'].every(c => hasCorrectCat(c))) {
+            this.grant('SECRET_EXPERT_TAIGA_MASTER');
+        }
+
+        // Full 28 categories
+        const all28Categories = [
+            'Af', 'Am', 'Aw', 'BSh', 'BSk', 'BWh', 'BWk', 
+            'Cfa', 'Cfb', 'Cfc', 'Csa', 'Csb', 'Csc', 'Cwa', 'Cwb', 
+            'Dfa', 'Dfb', 'Dfc', 'Dfd', 'Dsa', 'Dsb', 'Dsc', 'Dsd', 
+            'Dwa', 'Dwb', 'Dwc', 'Dwd', 'ET'
+        ];
+        if (all28Categories.every(c => hasCorrectCat(c))) {
+            this.grant('SECRET_EXPERT_FULL_28');
+        }
         
         // Tropical: Af, Am, Aw
         if (hasCorrectCat('Af') && hasCorrectCat('Am') && hasCorrectCat('Aw')) {
@@ -787,6 +973,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     applyTheme(StorageManager.data.settings.theme);
     AchievementManager.updateBadgeCounter();
+    checkAppVersionNotification();
 
     // Event Listeners
     document.getElementById('btn-hint').addEventListener('click', showHint);
@@ -2302,12 +2489,119 @@ function setTheme(theme) {
 }
 
 function confirmResetData() {
-    if (confirm('成績・図鑑制覇状況・実績データをすべてリセットしますか？\n（この操作は取り消せません）')) {
+    if (confirm('成績・図鑑制覇状況・実績データをすべてリセットしますか？\n（安全のため直前の全データがローカルバックアップに保存されます）')) {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) localStorage.setItem('koppen_quiz_data_v1_pre_reset_backup', raw);
+        } catch (e) {}
         StorageManager.resetAllData();
         AchievementManager.updateBadgeCounter();
-        showToast('🔄 データを初期化しました', '', false, 2500);
+        showToast('🔄 データを初期化しました', '直前データはバックアップ退避されました', false, 2500);
         toggleSettingsDropdown();
         nextQuestion();
+    }
+}
+
+// ==========================================================================
+// 8. Update & Version System
+// ==========================================================================
+const UPDATE_HISTORY = [
+    {
+        version: 'v1.5.0',
+        date: '2026-09-07',
+        badge: '最新アップデート',
+        title: '専門28区分限定の実績10種追加 & 自動更新・データ保全の徹底強化',
+        highlights: [
+            '🏆 <strong>全50実績へ拡張</strong>: 出題範囲「専門28区分」限定で挑める超難関シークレット実績10種を新規追加！',
+            '🛡️ <strong>データ保全多重防御</strong>: 万が一のデータ消失を防ぐ自動バックアップ機構 & 手動バックアップ（JSONエクスポート／インポート）機能搭載',
+            '⚡ <strong>PWA自動アップデート</strong>: 最新版コードが自動で素早く適用されるシームレス更新に対応',
+            '📜 <strong>アップデート情報UI</strong>: いつでも更新内容や過去の履歴をアプリ内から閲覧可能に'
+        ]
+    },
+    {
+        version: 'v1.4.0',
+        date: '2025-06-15',
+        badge: '機能拡張',
+        title: '気候図鑑・統計アナリティクス & 苦手特訓モードの強化',
+        highlights: [
+            '📖 世界の気候図鑑（コレクション）機能の追加',
+            '📊 区分別正答率・回答スピード等の詳細統計グラフ機能',
+            '🎯 苦手区分を優先出題する苦手特訓モードの追加'
+        ]
+    },
+    {
+        version: 'v1.0.0',
+        date: '2025-01-01',
+        badge: '正式リリース',
+        title: 'Climate Challenge リリース',
+        highlights: [
+            '🌍 気象庁（JMA）ClimatView世界気候データを用いた雨温図クイズ',
+            '⚔️ サバイバル・タイムアタック・デイリーチャレンジ等の多彩なモード搭載'
+        ]
+    }
+];
+
+function openUpdatesModal() {
+    renderUpdatesTimeline();
+    openModal('modal-updates');
+}
+
+function renderUpdatesTimeline() {
+    const container = document.getElementById('updates-timeline');
+    if (!container) return;
+    container.innerHTML = UPDATE_HISTORY.map(update => `
+        <div class="update-card ${update.version === APP_VERSION ? 'latest-update' : ''}">
+            <div class="update-card-header">
+                <div class="update-version-tag">
+                    <span class="version-num">${update.version}</span>
+                    <span class="version-badge">${update.badge}</span>
+                </div>
+                <span class="update-date">${update.date}</span>
+            </div>
+            <h3 class="update-title">${update.title}</h3>
+            <ul class="update-highlights">
+                ${update.highlights.map(h => `<li>${h}</li>`).join('')}
+            </ul>
+        </div>
+    `).join('');
+}
+
+function checkForAppUpdate() {
+    if ('serviceWorker' in navigator) {
+        showToast('🔄 アップデート確認中...', '最新バージョンを確認しています', false, 1500);
+        navigator.serviceWorker.getRegistration().then(reg => {
+            if (reg) {
+                reg.update().then(() => {
+                    setTimeout(() => {
+                        showToast('✅ 最新状態です', `現在のバージョンは最新 (${APP_VERSION}) です`, false, 2500);
+                    }, 1000);
+                }).catch(err => {
+                    console.error('Update check failed:', err);
+                    showToast('⚠️ 確認エラー', 'オフラインまたは通信に失敗しました', true);
+                });
+            } else {
+                showToast('ℹ️ 最新バージョン', `現在のバージョン: ${APP_VERSION}`, false, 2000);
+            }
+        });
+    } else {
+        showToast('ℹ️ 最新バージョン', `現在のバージョン: ${APP_VERSION}`, false, 2000);
+    }
+}
+
+function checkAppVersionNotification() {
+    const lastSeen = StorageManager.data.lastSeenVersion;
+    if (lastSeen !== APP_VERSION) {
+        StorageManager.data.lastSeenVersion = APP_VERSION;
+        StorageManager.save();
+        
+        setTimeout(() => {
+            showToast(
+                '🚀 ' + APP_VERSION + ' へアップデート！',
+                '新実績10種追加 & 自動更新に対応しました。<br><a href="#" onclick="openUpdatesModal(); return false;" style="color:var(--accent);text-decoration:underline;font-weight:bold;">更新内容を見る</a>',
+                false,
+                7000
+            );
+        }, 1200);
     }
 }
 

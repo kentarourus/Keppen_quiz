@@ -2248,6 +2248,210 @@ body.theme-light .btn-secondary:hover {
     color: var(--text-muted);
 }
 
+/* ==========================================================================
+   9. Update Information & Backup/Settings UI Enhancements
+   ========================================================================== */
+
+/* Version tag on Top Badge */
+.app-badge {
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.app-badge:hover {
+    transform: translateY(-1px);
+    background: rgba(59, 130, 246, 0.15);
+    border-color: rgba(59, 130, 246, 0.4);
+}
+.version-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(139, 92, 246, 0.25));
+    border: 1px solid rgba(147, 197, 253, 0.35);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #60a5fa;
+    margin-left: 4px;
+    letter-spacing: 0.02em;
+}
+.theme-light .version-tag {
+    background: rgba(37, 99, 235, 0.12);
+    border-color: rgba(37, 99, 235, 0.3);
+    color: #1d4ed8;
+}
+
+/* Dropdown Section Titles & Action Buttons */
+.dropdown-section-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin: 8px 0 6px 0;
+    padding-left: 2px;
+}
+
+.dropdown-button-group {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.btn-dropdown-action {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-light);
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: 6px;
+    text-align: left;
+}
+
+.dropdown-button-group .btn-dropdown-action {
+    flex: 1;
+    padding: 7px 8px;
+    font-size: 0.75rem;
+    gap: 5px;
+    margin-bottom: 0;
+    justify-content: center;
+}
+
+.btn-dropdown-action:hover {
+    background: rgba(59, 130, 246, 0.12);
+    border-color: rgba(59, 130, 246, 0.35);
+    color: #60a5fa;
+    transform: translateY(-1px);
+}
+
+.theme-light .btn-dropdown-action:hover {
+    background: rgba(37, 99, 235, 0.08);
+    border-color: rgba(37, 99, 235, 0.3);
+    color: #1d4ed8;
+}
+
+.btn-dropdown-action .material-symbols-rounded {
+    font-size: 17px;
+}
+
+/* Update Modal Specifics */
+.modal-updates-card {
+    max-width: 560px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.updates-header-desc {
+    margin-bottom: 1.25rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.updates-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.update-card {
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--glass-border);
+    padding: 1.1rem 1.2rem;
+    transition: all 0.2s ease;
+}
+
+.update-card.latest-update {
+    background: linear-gradient(145deg, rgba(59, 130, 246, 0.08), rgba(139, 92, 246, 0.05));
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    box-shadow: 0 4px 20px rgba(59, 130, 246, 0.12);
+}
+
+.update-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.6rem;
+}
+
+.update-version-tag {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.version-num {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--text-light);
+    letter-spacing: -0.01em;
+}
+
+.version-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(59, 130, 246, 0.2);
+    color: #60a5fa;
+    border: 1px solid rgba(96, 165, 250, 0.3);
+}
+
+.theme-light .version-badge {
+    background: rgba(37, 99, 235, 0.1);
+    color: #2563eb;
+    border-color: rgba(37, 99, 235, 0.25);
+}
+
+.update-date {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.update-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin-bottom: 0.7rem;
+    color: var(--text-light);
+    line-height: 1.4;
+}
+
+.update-highlights {
+    margin: 0;
+    padding-left: 1.2rem;
+    font-size: 0.83rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+}
+
+.update-highlights li {
+    margin-bottom: 0.35rem;
+}
+
+.update-highlights strong {
+    color: var(--text-light);
+}
+
+.updates-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 1.2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--glass-border);
+}
+
+
 
 
 
