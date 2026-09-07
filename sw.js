@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koppen-quiz-cache-v15';
+const CACHE_NAME = 'koppen-quiz-cache-v16';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -14,7 +14,7 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker v15] Caching app shell and core assets');
+      console.log('[Service Worker v16] Caching app shell and core assets');
       return cache.addAll(ASSETS_TO_CACHE);
     })
   );

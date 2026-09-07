@@ -63,7 +63,7 @@ const koppenDescriptions = {
 // ==========================================================================
 const STORAGE_KEY = 'koppen_quiz_data_v1';
 const STORAGE_BACKUP_KEY = 'koppen_quiz_data_v1_backup';
-const APP_VERSION = 'v1.5.0';
+const APP_VERSION = 'v1.5.1';
 
 const StorageManager = {
     isCorrupted: false,
@@ -398,6 +398,11 @@ const SoundManager = {
     playTimeUp() {
         this.playTone(440, 0.2, 'sawtooth', 0.2);
         setTimeout(() => this.playTone(349.23, 0.4, 'sawtooth', 0.2), 180);
+    },
+
+    playPenalty() {
+        this.playTone(240, 0.12, 'sawtooth', 0.25);
+        setTimeout(() => this.playTone(180, 0.25, 'sawtooth', 0.3), 100);
     }
 };
 
@@ -769,6 +774,7 @@ const GameState = {
     taScore: 0,
     taTotal: 0,
     taBonusPending: 0,
+    taWrongStreak: 0,
 
     // Daily Mode
     dailyDateStr: '',
@@ -806,6 +812,7 @@ const GameState = {
             this.taScore = 0;
             this.taTotal = 0;
             this.taStarted = false;
+            this.taWrongStreak = 0;
             // Timer starts only after first question is answered correctly
         } else if (newMode === 'daily') {
             this.setupDailyMode();
@@ -1371,8 +1378,30 @@ function checkAnswer(selectedType, btnElement) {
             if (isCorrect) {
                 GameState.taScore++;
                 GameState.taTimeRemaining += 3.0; // Bonus time
+                GameState.taWrongStreak = 0;
                 SoundManager.playBonus();
                 showToast('⏱️ +3秒 ボーナス！', '', false, 1200);
+            } else {
+                GameState.taWrongStreak = (GameState.taWrongStreak || 0) + 1;
+                if (GameState.taWrongStreak >= 2) {
+                    // 連続不正解ペナルティ: 2連続で -3秒、3連続以上で -5秒
+                    const penaltySeconds = GameState.taWrongStreak >= 3 ? 5.0 : 3.0;
+                    GameState.taTimeRemaining = Math.max(0, GameState.taTimeRemaining - penaltySeconds);
+                    SoundManager.playPenalty();
+                    showToast(
+                        `⏱️ -${penaltySeconds}秒 連続不正解ペナルティ！`,
+                        `${GameState.taWrongStreak}問連続ミスにより持ち時間が減少しました`,
+                        false,
+                        2200
+                    );
+                    if (GameState.taTimeRemaining <= 0) {
+                        UIRenderer.updateHUD();
+                        setTimeout(() => GameState.finishTimeAttack(), 300);
+                        return;
+                    }
+                } else {
+                    showToast('⚠️ 不正解！', '連続で不正解になると持ち時間が減ります', false, 1500);
+                }
             }
         }
         UIRenderer.updateHUD();
@@ -1803,6 +1832,12 @@ const UIRenderer = {
                         <span class="material-symbols-rounded" style="color: var(--success);">check_circle</span>
                         <span>正解数: <strong>${GameState.taScore}</strong></span>
                     </div>
+                    ${GameState.taWrongStreak > 0 ? `
+                        <div class="hud-item hud-penalty-warning">
+                            <span class="material-symbols-rounded" style="color: #ef4444;">warning</span>
+                            <span>連続ミス: <strong>${GameState.taWrongStreak}</strong></span>
+                        </div>
+                    ` : ''}
                 `;
             }
         } else if (GameState.mode === 'weakness') {
@@ -2303,6 +2338,7 @@ function restartCurrentMode() {
         GameState.taScore = 0;
         GameState.taTotal = 0;
         GameState.taStarted = false;
+        GameState.taWrongStreak = 0;
         UIRenderer.updateHUD();
         nextQuestion();
     } else if (GameState.mode === 'daily') {
@@ -2507,9 +2543,19 @@ function confirmResetData() {
 // ==========================================================================
 const UPDATE_HISTORY = [
     {
-        version: 'v1.5.0',
+        version: 'v1.5.1',
         date: '2026-09-07',
         badge: '最新アップデート',
+        title: 'タイムアタックに連続不正解ペナルティ（時間減少）を導入',
+        highlights: [
+            '⏱️ <strong>連続ミス・ペナルティ</strong>: タイムアタック中に2問連続で不正解すると <strong>-3秒</strong>、3問連続以上で <strong>-5秒</strong> のペナルティが発生するように改善！',
+            '🔊 <strong>警告サウンド & HUDバッジ</strong>: ペナルティ発生時の効果音と、HUDに連続ミス警告表示を追加しました。'
+        ]
+    },
+    {
+        version: 'v1.5.0',
+        date: '2026-09-07',
+        badge: '大型アップデート',
         title: '専門28区分限定の実績10種追加 & 自動更新・データ保全の徹底強化',
         highlights: [
             '🏆 <strong>全50実績へ拡張</strong>: 出題範囲「専門28区分」限定で挑める超難関シークレット実績10種を新規追加！',
